@@ -24,6 +24,7 @@
 #include "tfhe_gate_bootstrapping_functions.h"
 
 #include "tfhe_io.h"
+#include "tfhe_block_binary.h"
 
 ///////////////////////////////////////////////////
 //  TFHE bootstrapping internal functions
