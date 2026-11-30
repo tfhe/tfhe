@@ -1,20 +1,13 @@
 /-!
   Correctness of the cache-hoisted blind rotation.
-
   The library processes one ciphertext at a time:
-
       for i in 0..n-1: acc_b <- f_i(acc_b)
-
   The batched API processes all ciphertexts in lockstep:
-
       for i in 0..n-1: for b in 0..nb-1: acc_b <- f_i(acc_b)
-
   This file proves the two loops give the same result for every b, whatever
   the per-iteration transformations f_i are.  It also proves that the
   negacyclic exponents X^a used by blind rotation compose by addition modulo
   2N, so every ciphertext receives the same rotation sequence.
-
-  Core Lean only: no Mathlib dependency.
 -/
 
 namespace BatchRotation
