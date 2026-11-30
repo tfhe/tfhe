@@ -38,6 +38,8 @@ set(CPP_ITESTS
         test-gate-bootstrapping
         test-addition-boot
         test-long-run
+        test-batch-bootstrap
+        test-block-bootstrap
         )
 
 set(C_ITESTS

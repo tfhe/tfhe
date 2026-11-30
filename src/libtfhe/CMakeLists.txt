@@ -31,6 +31,8 @@ set(SRCS
     tfhe_garbage_collector.cpp
     tfhe_gate_bootstrapping.cpp
     tfhe_gate_bootstrapping_structures.cpp
+    tfhe_batch_bootstrap.cpp
+    tfhe_block_binary.cpp
     )
 
 
