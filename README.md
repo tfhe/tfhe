@@ -90,8 +90,8 @@ The implementation uses two sets of keys on two different noise levels, both req
 
 |                                 | ciphertext dimension `n`	  | noise rate (stdev) `sd`      | security bits $\lambda$ |
 | ------------------------------- | ------- | --------- | -------------- |
-| Key-Switching key (LWE)         | 630     | $2^{-15}$ | 128 bits     |
-| Bootstrapping key (Ring-LWE)    | 1024    | $2^{-25}$ | 130 bits	 |
+| Key-Switching key (LWE)         | 630     | $2^{-15}$ | 128 bits       |
+| Bootstrapping key (Ring-LWE)    | 1024    | $2^{-25}$ | 130 bits	    |
 | **Overall security**            |         |           | 128 bits       |
 
 With these parameters, the gate bootstrapping runs in about `10-20 ms`, depending on the machine: as instance, one bootstrapped binary gate takes about `13 ms` on a Intel i9-9900k CPU and about `17 ms` on an average i7 Xeon processor (single core).
@@ -218,13 +218,44 @@ _(Please contact us to add your work based on TFHE)_
 * NuCipher
 * Zama
 
+### Fast bootstrapping implementation
 
+For fast bootstrapping, three methods are used:
 
+1. **Cache-hoisted batching** (`tfhe_bootstrap_FFT_batch`). The blind
+   rotation loops over the bootstrapping key once and applies each
+   `TGswSampleFFT` to every accumulator before moving to the next key
+   element so the 100 KiB key element stays in cache for the whole batch.
+2. **Block-binary secrets** (`tfhe_block_binary.h`). Secret bits are grouped
+   in blocks of `ell` with at most one 1 per block. The gadget decomposition
+   of the accumulator is shared by all `ell` CMUX steps of a block, so the
+   number of FFT batches drops from `n` to `ceil(n/ell)`. Parameter sets
+   (`ell = 2..6`) use the 128-bit security table from Lee, Min, Seo and Song,
+   *Faster TFHE Bootstrapping with Block Binary Keys*, ASIACCS 2023.
+3. **Compact key switching** (`BlockBinaryKeys`, `tfhe_bootstrap_fast`).
+   The TLWE key reuses the LWE key on its first `n` coefficients so key
+   switching needs only `N-n` instead of `N` gadget decompositions.
 
+```c
+BlockBinaryKeys *keys = new_block_binary_keys(100, 4); // 128-bit, ell=4
+tfhe_bootstrap_fast(out, keys, mu, x, 4);               // one ciphertext
+tfhe_bootstrap_fast_batch(out_array, keys, mu, in_array, nb, 4, 4); // 4 threads
+```
 
+`nthreads <= 0` selects one thread. With OpenMP, `nthreads > 1` splits each
+rotation step across threads with a barrier, so no accumulator is updated out
+of order. Batches must contain independent ciphertexts.
 
+Measured on a 4-vCPU AMD EPYC, spqlios-fma, 128-bit parameters with a batch of 32:
 
+| mode                                   | us / bootstrap | speedup  |
+| -------------------------------------- | -------------- | -------- |
+| classic `tfhe_bootstrap_FFT`           | 16000–17500    | 1.00x    |
+| classic batch, 1 thread                | 9400–10500     | 1.6–1.8x |
+| classic batch, 4 threads               | 2900–4100      | 4.0–5.9x |
+| fast (`ell=4`), 1 thread               | 12000–14000    | 1.2–1.3x |
+| fast (`ell=4`), batch 32, 1 thread     | 4700–5300      | 3.0–3.4x |
+| fast (`ell=4`), batch 32, 4 threads    | 1400–2400      | 7–11x    |
 
-
-
-
+`proofs/BatchRotation.lean` serves as a proof that batching preserve semantics and that negacyclic rotation
+exponents compose by addition modulo `2N`.
